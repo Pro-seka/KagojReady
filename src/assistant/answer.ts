@@ -3,6 +3,7 @@ import type { Card, CardStatus, Source } from '../kb/types';
 import type { Retriever } from '../kb/load';
 import { redactPii, type Redaction } from '../privacy/redact';
 import { toAsciiDigits } from '../normalize/digits';
+import { ungroundedNumbers } from './grounding';
 import { detectOutOfScope, type OutOfScopeService } from './scope';
 
 export type Lang = 'bn' | 'en';
@@ -54,14 +55,14 @@ export function buildPrompt(question: string, lang: Lang, ps: PassageView[]): st
 }
 
 /** Checks a model answer against its passages. Returns the cleaned answer, or the reason it cannot be trusted. */
-export function validateAnswer(answer: string, ps: PassageView[], question: string): { ok: true; text: string } | { ok: false; reason: string } {
+export function validateAnswer(answer: string, ps: PassageView[], _question?: string): { ok: true; text: string } | { ok: false; reason: string } {
   const text = toAsciiDigits(answer).trim();
   if (!text || text.length > 1200) return { ok: false, reason: 'bad_length' };
   const cited = [...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
   if (!cited.some((n) => n >= 1 && n <= ps.length)) return { ok: false, reason: 'no_citation' };
-  const evidence = toAsciiDigits(`${question} ${ps.map((p) => `${p.title} ${p.snippet}`).join(' ')}`);
-  const numbers = text.replace(/\[\d+\]/g, ' ').match(/\d+(?:[.,]\d+)*/g) ?? [];
-  if (numbers.some((n) => !evidence.includes(n))) return { ok: false, reason: 'ungrounded_number' };    // a fee, date or count the sources never mention
+  // Only the passages count as evidence. A number the person typed in the question is a claim, not a source, so it cannot ground an answer.
+  const evidence = ps.map((p) => `${p.title} ${p.snippet}`).join(' ');
+  if (ungroundedNumbers(text.replace(/\[\d+\]/g, ' '), evidence).length) return { ok: false, reason: 'ungrounded_number' };    // a fee, date or count the sources never state
   return { ok: true, text: toAsciiDigits(answer).replace(/\[(\d+)\]/g, (m, d) => (Number(d) >= 1 && Number(d) <= ps.length ? m : '')).replace(/\s{2,}/g, ' ').trim() };
 }
 

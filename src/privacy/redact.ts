@@ -20,6 +20,6 @@ export function redactPii(input: string): { text: string; redactions: Redaction[
     if ([10, 13, 17].includes(d.length)) return hit('nid');
     return d.length >= 9 ? hit('number') : m;
   });
-  text = text.replace(/\b[A-Z]{1,2}\d{7,8}\b/g, () => hit('passport'));
+  text = text.replace(/\b[A-Za-z]{1,2}\d{7,8}\b/g, () => hit('passport'));
   return { text, redactions: [...counts].map(([type, count]) => ({ type, count })) };
 }

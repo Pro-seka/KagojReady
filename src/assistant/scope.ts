@@ -4,8 +4,8 @@ export interface OutOfScopeService { id: string; name_en: string; name_bn: strin
 interface Entry extends OutOfScopeService { re: RegExp }
 
 /** Loads the list of services people ask about that are not covered yet. */
-export function loadOutOfScope(path = 'kb/out-of-scope.json'): Entry[] {
-  if (!existsSync(path)) return [];
+export function loadOutOfScope(path = 'kb/out-of-scope.json', optional = false): Entry[] {
+  if (!existsSync(path)) { if (optional) return []; throw new Error(`The out-of-scope service list was not found at "${path}" (working folder: ${process.cwd()}). Make sure the kb/ folder is deployed with the server.`); }
   const raw = JSON.parse(readFileSync(path, 'utf8')) as { services: Array<OutOfScopeService & { match: string[] }> };
   return raw.services.map((s) => ({ id: s.id, name_en: s.name_en, name_bn: s.name_bn, re: new RegExp(s.match.join('|'), 'i') }));
 }

@@ -1,6 +1,7 @@
 import { tokenize } from './tokenize';
 import { editDistance, allowedSlips } from './fuzzy';
 import { fromBanglish, isRomanFiller } from './banglish';
+import { replaceMinorAge } from './age';
 
 export interface Rewrite { text: string; typos: Array<{ from: string; to: string }>; romanized: Array<{ from: string; to: string }> }
 export interface Vocab { has(term: string): boolean; vocabulary(): ReadonlyMap<string, number> }
@@ -17,7 +18,7 @@ export function rewriteQuery(query: string, vocab: Vocab, synonyms: (t: string) 
   let df: ReadonlyMap<string, number> | null = null;
   const known = (t: string) => vocab.has(t) || synonyms(t).length > 1;
   const out: string[] = [];
-  for (const t of tokenize(query)) {
+  for (const t of tokenize(replaceMinorAge(query))) {
     if (known(t) || /^\d+$/.test(t)) { out.push(t); continue; }
     if (script(t) === 'en') {
       if (isRomanFiller(t)) continue;
@@ -30,6 +31,7 @@ export function rewriteQuery(query: string, vocab: Vocab, synonyms: (t: string) 
       let best: { w: string; d: number; n: number } | null = null;
       for (const [w, n] of df) {
         if (script(w) !== sc || Math.abs(w.length - t.length) > slips) continue;
+        if (sc === 'en' && w[0] !== t[0]) continue;      // slips rarely hit the first letter; "exchange" is not a typo of "change", and "rate" is not a typo of "date"
         const d = editDistance(t, w, slips); if (d > slips) continue;
         if (!best || d < best.d || (d === best.d && n > best.n)) best = { w, d, n };
       }

@@ -5,8 +5,8 @@ export interface GlossHit { id: string; found: string; term: string; plain: stri
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Loads the glossary. Each entry carries both languages so the same list serves English and Bangla texts. */
-export function loadGlossary(path = 'kb/glossary.json'): GlossEntry[] {
-  if (!existsSync(path)) return [];
+export function loadGlossary(path = 'kb/glossary.json', optional = false): GlossEntry[] {
+  if (!existsSync(path)) { if (optional) return []; throw new Error(`The plain-language glossary was not found at "${path}" (working folder: ${process.cwd()}). Make sure the kb/ folder is deployed with the server.`); }
   return (JSON.parse(readFileSync(path, 'utf8')) as { entries: GlossEntry[] }).entries;
 }
 

@@ -12,7 +12,13 @@ import { STATUSES } from './types';
 import type { TicketStore } from './store';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';     // no 0/O, 1/I/L: a code read aloud over the phone survives
-export const newCode = () => { const b = randomBytes(8); const c = [...b].map((x) => ALPHABET[x % ALPHABET.length]).join(''); return `KR-${c.slice(0, 4)}-${c.slice(4)}`; };
+/** Eight characters, drawn without modulo bias: bytes at or above the largest multiple of the alphabet size are skipped, so every character is equally likely. */
+export const newCode = (randomSource: (n: number) => Buffer = randomBytes) => {
+  const limit = 256 - (256 % ALPHABET.length);
+  let c = '';
+  while (c.length < 8) for (const x of randomSource(16)) { if (x < limit && c.length < 8) c += ALPHABET[x % ALPHABET.length]; }
+  return `KR-${c.slice(0, 4)}-${c.slice(4)}`;
+};
 export const CODE_RE = /^KR-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 export const MAX_PHOTO_BYTES = 450 * 1024;
 export const DUPLICATE_RADIUS_M = 60, DUPLICATE_DAYS = 21;

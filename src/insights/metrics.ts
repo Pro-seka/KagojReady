@@ -7,7 +7,9 @@ export type MetricEvent =
   | { type: 'feedback'; kind: 'answer' | 'check'; helpful: boolean; topic: string }
   | { type: 'plain'; mode: 'ai_grounded' | 'extractive'; lang: Lang; usedLlm: boolean; level: 'plain' | 'moderate' | 'dense'; latencyMs: number }
   | { type: 'report'; action: 'created' | 'support' | 'similar_shown' | 'classified'; category: string; aiSuggested?: boolean; aiAccepted?: boolean }
-  | { type: 'unmet'; service: string };
+  | { type: 'unmet'; service: string }
+  /** What happened to a model-written answer: it passed the checker, the checker refused it (and why), or the model call failed. */
+  | { type: 'guard'; outcome: 'validated' | 'rejected_no_citation' | 'rejected_ungrounded_number' | 'rejected_bad_length' | 'rejected_other' | 'model_failed' };
 
 const bump = (m: Map<string, number>, k: string, n = 1) => m.set(k, (m.get(k) ?? 0) + n);
 const pct = (xs: number[], p: number) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
@@ -17,7 +19,7 @@ export class Metrics {
   private c = new Map<string, number>(); private topics = new Map<string, number>(); private rules = new Map<string, number>();
   private verdicts = new Map<string, number>(); private langs = new Map<string, number>(); private modes = new Map<string, number>();
   private chatLat: number[] = []; private checkLat: number[] = [];
-  private unmet = new Map<string, number>(); private plainLevels = new Map<string, number>(); private reportCats = new Map<string, number>();
+  private guard = new Map<string, number>(); private unmet = new Map<string, number>(); private plainLevels = new Map<string, number>(); private reportCats = new Map<string, number>();
   readonly since = new Date().toISOString(); demo = false;
   record(e: MetricEvent) {
     if (e.type === 'chat') { bump(this.c, 'questions'); bump(this.topics, e.topic); bump(this.langs, e.lang); bump(this.modes, e.mode); if (e.usedLlm) bump(this.c, 'llmAnswers'); if (e.redacted) bump(this.c, 'redactedQuestions'); this.chatLat.push(e.latencyMs); if (this.chatLat.length > 2000) this.chatLat.shift(); }
@@ -25,6 +27,7 @@ export class Metrics {
     else if (e.type === 'plain') { bump(this.c, 'plainRequests'); bump(this.plainLevels, e.level); if (e.mode === 'ai_grounded') bump(this.c, 'plainAiGrounded'); }
     else if (e.type === 'report') { if (e.action === 'created') { bump(this.c, 'reportsCreated'); bump(this.reportCats, e.category); if (e.aiSuggested) { bump(this.c, 'reportsWithAiSuggestion'); if (e.aiAccepted) bump(this.c, 'reportsAiAccepted'); } } else if (e.action === 'support') bump(this.c, 'reportSupports'); else if (e.action === 'similar_shown') bump(this.c, 'reportSimilarShown'); }
     else if (e.type === 'unmet') bump(this.unmet, e.service);
+    else if (e.type === 'guard') bump(this.guard, e.outcome);
     else { bump(this.c, e.helpful ? 'helpful' : 'notHelpful'); bump(this.c, `fb:${e.kind}:${e.helpful ? 'up' : 'down'}`); }
   }
   /** Categories with fewer than `minCount` events are folded into "other" so a rare case cannot point to one person. */
@@ -42,6 +45,10 @@ export class Metrics {
       questionsWithPersonalNumbersRemoved: g('redactedQuestions'),
       topics: fold(this.topics), languages: fold(this.langs), answerModes: fold(this.modes), topFailedRules: fold(this.rules).slice(0, 8), verdicts: fold(this.verdicts),
       unmetDemand: fold(this.unmet),
+      // How often the answer checker had to step in. A rising rejection rate means the model or the sources changed and is worth a look.
+      modelAnswerChecks: (() => { const v = this.guard.get('validated') ?? 0, f = this.guard.get('model_failed') ?? 0; const rej = [...this.guard].filter(([k]) => k.startsWith('rejected_')).reduce((n, [, c]) => n + c, 0);
+        return { modelCalls: v + f + rej, validated: v, modelFailed: f, rejected: rej, rejectionRate: v + rej >= minCount ? rej / (v + rej) : null,
+          rejectedBy: fold(new Map([...this.guard].filter(([k]) => k.startsWith('rejected_')).map(([k, c]) => [k.slice(9), c]))) }; })(),
       plain: { requests: g('plainRequests'), aiGroundedRate: g('plainRequests') ? g('plainAiGrounded') / g('plainRequests') : null, levels: fold(this.plainLevels) },
       reports: { created: g('reportsCreated'), supports: g('reportSupports'), duplicatesPrevented: g('reportSimilarShown'), byCategory: fold(this.reportCats), aiSuggestionAcceptRate: g('reportsWithAiSuggestion') >= minCount ? g('reportsAiAccepted') / g('reportsWithAiSuggestion') : null },
       latencyMs: { chatP50: pct(this.chatLat, 0.5), chatP95: pct(this.chatLat, 0.95), checkP50: pct(this.checkLat, 0.5), checkP95: pct(this.checkLat, 0.95) },

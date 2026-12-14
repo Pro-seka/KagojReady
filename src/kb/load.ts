@@ -32,18 +32,27 @@ export function cardsFromPacks(packs: Pack[]): Card[] {
   return out;
 }
 
-export interface KbOptions { cardsPath?: string; ingestedDir?: string }
+export interface KbOptions { cardsPath?: string; ingestedDir?: string; /** Only for tests that build a knowledge base from packs alone. */ allowMissing?: boolean }
+
+/** A clear startup error for a data file the application cannot work without. Paths are relative to the folder the server is started from. */
+export function missingFileError(path: string, what: string): Error {
+  return new Error(`${what} not found at "${path}" (working folder: ${process.cwd()}). Start the server from the project folder, and make sure the kb/ folder is deployed with it.`);
+}
+function readJsonFile<T>(path: string, what: string): T {
+  try { return JSON.parse(readFileSync(path, 'utf8')) as T; } catch (e) { throw new Error(`${what} at "${path}" is not valid JSON: ${(e as Error).message}`); }
+}
 /** Curated cards + pack-derived cards + anything ingested with `npm run ingest`. */
 export function buildKb(packs: Pack[], o: KbOptions = {}): Card[] {
   const path = o.cardsPath ?? 'kb/cards.json';
   const cards: Card[] = [];
+  if (!existsSync(path) && !o.allowMissing) throw missingFileError(path, 'The knowledge base (cards.json)');
   if (existsSync(path)) {
-    const raw = JSON.parse(readFileSync(path, 'utf8')) as { sources: Record<string, Source>; cards: Array<Omit<Card, 'source'> & { source: string | null }> };
+    const raw = readJsonFile<{ sources: Record<string, Source>; cards: Array<Omit<Card, 'source'> & { source: string | null }> }>(path, 'The knowledge base');
     for (const c of raw.cards) cards.push({ ...c, source: c.source ? raw.sources[c.source] ?? null : null });
   }
   cards.push(...cardsFromPacks(packs));
   const dir = o.ingestedDir ?? 'kb/ingested';
-  if (existsSync(dir)) for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) cards.push(...(JSON.parse(readFileSync(join(dir, f), 'utf8')) as Card[]));
+  if (existsSync(dir)) for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) cards.push(...readJsonFile<Card[]>(join(dir, f), 'An ingested knowledge file'));
   const ids = new Set<string>();
   for (const c of cards) { if (ids.has(c.id)) throw new Error(`duplicate knowledge card id ${c.id}`); ids.add(c.id); }
   return cards;

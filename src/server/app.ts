@@ -14,6 +14,7 @@ import type { GlossEntry } from '../plain/glossary';
 import type { ReportService } from '../reports/service';
 import type { OutOfScopeService } from '../assistant/scope';
 import { CODE_RE } from '../reports/service';
+import { resolveClientIp } from './client-ip';
 
 export interface AppOptions {
   llm: LlmClient | null;
@@ -37,7 +38,8 @@ export interface AppOptions {
   today?: () => string;
   publicDir?: string;
   rateLimit?: { max: number; windowMs: number; chatMax?: number };
-  trustProxy?: boolean;
+  /** How many reverse proxies sit in front of this server. `true` means one. See client-ip.ts. */
+  trustProxy?: boolean | number;
   log?: (line: string) => void;
 }
 
@@ -80,7 +82,8 @@ export function createApp(opts: AppOptions): http.Server {
   const limited = makeLimiter(rl.max), chatLimited = makeLimiter(rl.chatMax ?? rl.max * 3), insightsLimited = makeLimiter(10);
   const log = opts.log ?? ((l: string) => console.log(l));
   const metrics = opts.metrics ?? new Metrics();
-  const clientIp = (req: http.IncomingMessage) => (opts.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '') || req.socket.remoteAddress || 'unknown';
+  const hops = opts.trustProxy === true ? 1 : opts.trustProxy ? Number(opts.trustProxy) : 0;
+  const clientIp = (req: http.IncomingMessage) => resolveClientIp(req.headers['x-forwarded-for'], req.socket.remoteAddress, hops);
 
   const send = (res: http.ServerResponse, status: number, body: string | Buffer, type: string, extra: Record<string, string> = {}) => {
     res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, ...extra });
@@ -110,7 +113,7 @@ export function createApp(opts: AppOptions): http.Server {
   });
 
   const check = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-    const ip = (opts.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '') || req.socket.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     if (limited(ip)) return fail(res, 429, 'rate_limited');
     if (!opts.llm) return fail(res, 503, 'not_configured');
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return fail(res, 400, 'bad_request');
@@ -150,8 +153,11 @@ export function createApp(opts: AppOptions): http.Server {
   const readJson = async (req: http.IncomingMessage, res: http.ServerResponse, maxBytes: number): Promise<any | null> => {
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) { fail(res, 400, 'bad_request'); return null; }
     const chunks: Buffer[] = []; let size = 0;
-    for await (const c of req) { size += (c as Buffer).length; if (size > maxBytes) { fail(res, 413, 'too_large'); req.resume(); return null; } chunks.push(c as Buffer); }
-    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail(res, 400, 'bad_request'); return null; }
+    // on a body that is too large the connection is closed after the reply: the client may still be sending the rest of it
+    for await (const c of req) { size += (c as Buffer).length; if (size > maxBytes) { res.setHeader('Connection', 'close'); fail(res, 413, 'too_large'); req.resume(); return null; } chunks.push(c as Buffer); }
+    // Every endpoint expects a JSON object. "null", a number, a string or an array is answered with 400 here; before, "null" got no reply at all and the connection hung.
+    try { const v: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch { /* falls through to 400 */ }
+    fail(res, 400, 'bad_request'); return null;
   };
 
   const chat = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -163,6 +169,12 @@ export function createApp(opts: AppOptions): http.Server {
     const out = await answerQuestion({ question: body.message, uiLang: body.lang as Lang, retriever: opts.retriever, llm: opts.chatLlm !== undefined ? opts.chatLlm : opts.llm, services: [...opts.packs].sort((a, b) => a.display_order - b.display_order || a.pack_id.localeCompare(b.pack_id)).map((p) => ({ id: p.pack_id })), outOfScope: opts.outOfScope });   // headline service first
     metrics.record({ type: 'chat', topic: out.topic, mode: out.mode, lang: out.lang, usedLlm: out.usedLlm, latencyMs: Date.now() - t0, redacted: out.redactions.length > 0 });
     if (out.unmet) metrics.record({ type: 'unmet', service: out.unmet.id });
+    { // what the answer checker did with the model's reply (the steps are machine codes, never the question)
+      const rej = out.steps.find((s) => s.startsWith('rejected:'));
+      if (out.steps.includes('validated')) metrics.record({ type: 'guard', outcome: 'validated' });
+      else if (rej) metrics.record({ type: 'guard', outcome: (['no_citation', 'ungrounded_number', 'bad_length'].includes(rej.slice(9)) ? `rejected_${rej.slice(9)}` : 'rejected_other') as 'rejected_other' });
+      else if (out.steps.includes('llm_failed')) metrics.record({ type: 'guard', outcome: 'model_failed' });
+    }
     json(res, 200, { ...out, stored: false });
   };
 
@@ -266,7 +278,7 @@ export function createApp(opts: AppOptions): http.Server {
 
   return http.createServer(async (req, res) => {
     const started = Date.now();
-    if (opts.trustProxy && req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+    if (hops >= 1 && req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
     const url = (req.url ?? '/').split('?')[0];
     res.on('finish', () => log(`${req.method} ${url} ${res.statusCode} ${Date.now() - started}ms`));   // never bodies, never IPs
     try {
