@@ -60,7 +60,7 @@ describe('consent', () => {
   });
   it('after accepting, enables the composer, loads the services and shows the greeting with four suggestions', async () => {
     const a = await accepted();
-    expect(a.d.querySelector('[role=dialog]')).toBeNull(); expect((a.d.getElementById('input') as HTMLTextAreaElement).disabled).toBe(false); expect(a.w.fetch).toHaveBeenCalledWith('/api/services', undefined);
+    expect(a.d.querySelector('[role=dialog]')).toBeNull(); expect((a.d.getElementById('input') as HTMLTextAreaElement).disabled).toBe(false); expect(a.w.fetch).toHaveBeenCalledWith('/api/services', expect.objectContaining({ signal: expect.anything() }));
     expect(a.d.querySelector('.empty h2')!.textContent).toBe('আজ কোন সরকারি সেবায় সাহায্য করতে পারি?'); expect(a.d.querySelectorAll('.chip').length).toBe(4);
     expect(a.d.activeElement!.id).toBe('input');
   });
@@ -230,5 +230,19 @@ describe('insights page', () => {
   });
   it('explains a wrong token, a switched-off dashboard, and rate limiting', async () => {
     for (const [s, text] of [[401, 'not valid'], [404, 'not switched on'], [429, 'Too many']] as const) { const w = await load(s); const m = w.document.getElementById('msg'); expect(m.hidden).toBe(false); expect(m.textContent).toContain(text); }
+  });
+});
+
+describe('a request that never answers', () => {
+  it('ends after the timeout and shows the normal "could not reach the service" message instead of typing forever', async () => {
+    const hang: Handler = (path, init) => path === '/api/services' ? ok(SERVICES())
+      : new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+    const a = boot(hang); const realSet = a.w.setTimeout.bind(a.w);
+    a.w.setTimeout = ((fn: () => void, ms?: number) => realSet(fn, ms === 90000 ? 20 : ms)) as typeof a.w.setTimeout;      // the 90 s limit, shortened for the test
+    click(a, a.d.getElementById('accept')); await tick();
+    await ask(a, 'How long does NID correction take'); await tick(80);
+    expect(a.d.querySelector('.typing, [data-typing]')).toBeNull();
+    expect(a.d.body.textContent).toContain('সেবার সঙ্গে যোগাযোগ করা যায়নি');
+    expect((a.d.getElementById('input') as HTMLTextAreaElement).disabled).toBe(false);       // and the person can try again
   });
 });

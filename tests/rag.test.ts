@@ -6,6 +6,7 @@ import { expandTerm } from '../src/rag/synonyms';
 import { parsePack } from '../src/pack/load';
 import { buildKb, Retriever } from '../src/kb/load';
 import { cardsFromDocument, chunkText } from '../src/kb/ingest';
+import { rewriteQuery } from '../src/rag/rewrite';
 import { evaluate } from '../eval/rag/run';
 import { DEV, DEV_OUT, HELD_OUT, HELD_OUT_2, HELD_OUT_2_OUT, HELD_OUT_OUT } from '../eval/rag/queries';
 
@@ -104,7 +105,6 @@ import { NOISY, NOISY_OUT } from '../eval/rag/noisy';
 import { evaluate as evalSet, load as loadKb } from '../eval/rag/run';
 import { editDistance, allowedSlips } from '../src/rag/fuzzy';
 import { fromBanglish, soundKey, isRomanFiller } from '../src/rag/banglish';
-import { rewriteQuery } from '../src/rag/rewrite';
 import { detectOutOfScope, loadOutOfScope } from '../src/assistant/scope';
 
 describe('fuzzy matching', () => {
@@ -141,4 +141,29 @@ describe('services not covered', () => {
     for (const q of ['do I need a visa stamp page to renew my passport', 'NID correction for tax purposes', 'পাসপোর্ট নবায়ন ভিসা', 'is my NID needed for a driving licence and passport']) expect(detectOutOfScope(q, list), q).toBeNull();
   });
   it('every entry has both names and compiles', () => { expect(list.length).toBeGreaterThanOrEqual(8); for (const s of list) expect(s.name_en && s.name_bn && s.id).toBeTruthy(); });
+});
+
+import { replaceMinorAge } from '../src/rag/age';
+describe('age statements below 18 find the under-18 passages', () => {
+  it('replaces clear age statements with the word "minor"', () => {
+    expect(replaceMinorAge('I am 17 and want a passport')).toMatch(/\bminor under 18\b.*want a passport/);
+    expect(replaceMinorAge('my son is 12 years old')).toMatch(/\bminor\b/);
+    expect(replaceMinorAge('a 16-year-old applicant')).toMatch(/\bminor\b/);
+    expect(replaceMinorAge('she is aged 15')).toMatch(/\bminor\b/);
+    expect(replaceMinorAge('I am seventeen years old')).toMatch(/\bminor\b/);
+    expect(replaceMinorAge('আমার বয়স ১৫')).toMatch(/minor/);
+    expect(replaceMinorAge('সতেরো বছর বয়সে পাসপোর্ট করা যাবে')).toMatch(/minor/);
+    expect(replaceMinorAge('১৬ বছর বয়সী')).toMatch(/minor/);
+    expect(replaceMinorAge('My daughter is 16, can she renew?')).toMatch(/minor under 18/);
+    expect(replaceMinorAge('my son was 17 last year')).toMatch(/minor/);
+  });
+  it('leaves adults, bare numbers and validity periods alone', () => {
+    for (const q of ['I am 25 and want a passport', 'a 5 year passport', 'validity is 10 years', 'is 10 years enough', 'I am 18', 'aged 40', 'it takes 14 days', 'বয়স ২৫', 'পাসপোর্টের মেয়াদ ১০ বছর', 'my son is 3 days late', 'my daughter is 18', 'the child is 30 years old'])
+      expect(replaceMinorAge(q), q).not.toMatch(/minor/);
+  });
+  it('typo repair does not turn a different word into a known one ("exchange" is not "change")', () => {
+    const vocab = { has: (t: string) => ['change', 'date'].includes(t), vocabulary: () => new Map([['change', 3], ['date', 5]]) };
+    expect(rewriteQuery('exchange rate', vocab, (t) => [t]).typos).toEqual([]);
+    expect(rewriteQuery('dtae', vocab, (t) => [t]).typos).toEqual([{ from: 'dtae', to: 'date' }]);
+  });
 });
