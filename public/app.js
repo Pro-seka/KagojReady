@@ -102,9 +102,11 @@ const safeUrl = (u) => /^https?:\/\//.test(u || '');
 const pick = (o, base) => o[`${base}_${S.lang}`] ?? '';
 
 // ---------- network ----------
-async function api(path, body) {
-  const r = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  return r;
+// A request that never answers (a stalled mobile connection) ends after `timeoutMs` and shows the normal "could not reach the service" message, instead of an endless typing indicator.
+async function api(path, body, timeoutMs = 90000) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try { return await fetch(path, { ...(body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), signal: ctl.signal }); }
+  finally { clearTimeout(timer); }
 }
 const errKey = (status) => (status === 429 ? 'errRate' : status === 503 || status === 404 ? 'errUnavailable' : 'errNet');
 
