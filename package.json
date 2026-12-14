@@ -23,6 +23,8 @@
     "smoke": "tsx scripts/smoke-remote.ts",
     "check:llm": "tsx scripts/check-llm.ts",
     "ingest": "tsx scripts/ingest.ts",
+    "kb:check": "tsx scripts/kb-check.ts",
+    "docs:prompts": "tsx scripts/prompt-library.ts",
     "new-pack": "tsx scripts/new-pack.ts",
     "eval:rag": "tsx eval/rag/run.ts",
     "eval:rag-live": "tsx eval/rag/live.ts",
