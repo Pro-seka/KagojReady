@@ -54,6 +54,12 @@ const [rd, rh] = [ragLine('development'), ragLine('held-out')];
 add('Assistant retrieval: held-out recall@3 at least 85%, no out-of-scope question answered', rag.status === 0 && rd && rh ? 'PASS' : 'FAIL',
   rd && rh ? `held-out ${rh[2]}% (${rh[1]} questions), development ${rd[2]}% (${rd[1]}); ${(+rd[4]) + (+rh[4])} of ${(+rd[3]) + (+rh[3])} out-of-scope questions answered` : ragOut.slice(0, 200), true);
 
+// Knowledge-base quality: every passage has a source and a valid date, no source is stale, nothing ingested without a lineage record.
+const kbc = sh('npx tsx scripts/kb-check.ts'); const kbOut = plain(kbc.stdout);
+const kbCounts = /(\d+) error\(s\), (\d+) warning\(s\)/.exec(kbOut);
+add('Knowledge base quality: sources and dates present, none stale, lineage recorded', !kbCounts ? 'FAIL' : +kbCounts[1] > 0 ? 'FAIL' : +kbCounts[2] > 0 ? 'PENDING' : 'PASS',
+  kbCounts ? `${kbCounts[1]} errors, ${kbCounts[2]} warnings. Run: npm run kb:check` : kbOut.slice(0, 200) + plain(kbc.stderr).slice(0, 200), true);
+
 const ragLive = existsSync('eval/results') ? readdirSync('eval/results').filter((f) => f.startsWith('rag-live-')).sort().pop() : undefined;
 if (!ragLive) add('Live grounded answers on a real model: 60+ questions, 0 out-of-scope answered, 70%+ pass the checks', 'PENDING', 'no live run yet. Run: npm run eval:rag-live', true);
 else {

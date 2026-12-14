@@ -9,7 +9,7 @@ const run = (cmd: string, cwd: string) => spawnSync(cmd, { cwd, shell: true, enc
 
 let r = run('npm run build', process.cwd()); if (r.status !== 0) fail('build failed: ' + r.stderr.slice(0, 300));
 const dir = mkdtempSync(join(tmpdir(), 'kr-prod-'));
-for (const f of ['dist', 'packs', 'public', 'package.json', 'package-lock.json']) cpSync(f, join(dir, f), { recursive: true });
+for (const f of ['dist', 'packs', 'kb', 'public', 'package.json', 'package-lock.json']) cpSync(f, join(dir, f), { recursive: true });
 r = run('npm ci --omit=dev --no-audit --no-fund', dir); if (r.status !== 0) fail('npm ci --omit=dev failed: ' + r.stderr.slice(0, 300));
 const tree = JSON.parse(run('npm ls --omit=dev --all --json', dir).stdout || '{}') as { dependencies?: Record<string, unknown> };
 const mods = Object.keys(tree.dependencies ?? {});
@@ -31,7 +31,11 @@ try {
   if ((await get('/healthz')).status !== 200) fail('/healthz');
   const svc = await (await get('/api/services')).json() as { services: unknown[] }; if (svc.services.length < 2) fail('services missing');
   const home = await get('/'); if (home.status !== 200 || !/script-src 'self'/.test(home.headers.get('content-security-policy') ?? '')) fail('app shell / CSP');
+  // The knowledge base must have shipped: the startup line reports its size, and a real question must be answered from it with sources.
+  const passages = Number(/(\d+) knowledge passages/.exec(out)?.[1] ?? 0); if (passages < 10) fail(`knowledge base too small or missing (${passages} passages)`);
+  const ask = await fetch(`http://127.0.0.1:${port}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'What documents do I need to renew my passport?', lang: 'en' }) });
+  const asked = await ask.json() as { passages?: unknown[] }; if (ask.status !== 200 || !asked.passages?.length) fail('the built server did not answer a passport question from the knowledge base');
   const bad = await fetch(`http://127.0.0.1:${port}/api/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   if (bad.status !== 400) fail('bad request not rejected: ' + bad.status);
-  console.log(`PASS production build runs with production dependencies only (${real.join(', ')}); health, services, app shell, CSP and validation OK`);
+  console.log(`PASS production build runs with production dependencies only (${real.join(', ')}); health, services, knowledge base answers, app shell, CSP and validation OK`);
 } finally { kill(); rmSync(dir, { recursive: true, force: true }); }
