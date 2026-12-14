@@ -17,11 +17,11 @@ When you want to use real documents, enable billing (see "Switching later").
 
 ## Steps (Windows, macOS or Linux)
 
-1. **Install Node.js 20 or newer** from https://nodejs.org (the LTS version). Check with `node -v`.
+1. **Install Node.js 20 or newer** from https://nodejs.org (the LTS version). Check with `node -v`. Running the app needs Node 20. Running the full test suite (`npm test`, `npm run e2e`) needs Node 22.22 or newer (or 24.15 or newer) because of the test tools.
 2. **Unzip the project** and open a terminal in its folder. On Windows: open the folder, click the address bar, type `cmd`, press Enter.
 3. **Install:** `npm install` (needs internet, 1 to 3 minutes).
 4. **Get a free key:** open https://aistudio.google.com/apikey, sign in with a Google account, create a key, and copy it.
-5. **Create your settings file.** Windows: `copy .env.example .env`. macOS/Linux: `cp .env.example .env`. Open `.env` in a text editor and paste your key after `GEMINI_API_KEY=`. Leave `LLM_PROVIDER=gemini` and `GEMINI_TIER=free`. Save. Never share this file.
+5. **Create your settings file.** Windows: `copy .env.example .env`. macOS/Linux: `cp .env.example .env`. Open `.env` in a text editor. Find the line `# GEMINI_API_KEY=`, delete the `#` at the start, and paste your key right after the `=`. Do the same for `# LLM_PROVIDER=gemini` if you like (optional: with only a Gemini key set it is chosen automatically). Leave `GEMINI_TIER=free`. A line that starts with `#` is ignored. Save. Never share this file.
 6. **Check that it works:** `npm run check:llm`. It tests your key, finds a valid model name, and reads two sample photos. You want to see `Setup looks good`.
 7. **Start the app:** `npm run start:dev`, then open http://localhost:3000 in your browser. Press Ctrl+C in the terminal to stop it.
 8. **Try it** with sample photos from `testdata/specimens/`:
