@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KagojReady: how it works</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;700&family=Anek+Bangla:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#050506;--panel:#161619;--line:#2e2e35;--ink:#fff;--mute:#a4a3ad;--code:#f8d775;--ai:#ffffff;--ok:#2fbf71;--bad:#ff8585;--blue:#7fdcf5;--s:#4a4a52}
+*{box-sizing:border-box;margin:0}
+body{background:linear-gradient(135deg,#bcdcff,#ffffff) fixed;color:var(--ink);font:500 18px/1.5 "Anek Bangla","Hind Siliguri",system-ui,sans-serif;padding:24px;min-height:100vh}
+main{max-width:1240px;margin:auto;background:var(--bg);border-radius:30px;padding:20px;box-shadow:0 30px 70px #1f2a4455}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:16px}
+h1{font-size:34px;font-weight:700;letter-spacing:-1px}h2{font-size:23px;font-weight:700;margin-bottom:12px}h1+span,.note{color:var(--mute);font-size:15px}
+nav#lanes{display:flex;flex-wrap:wrap;gap:4px;background:var(--panel);border-radius:28px;padding:5px}
+button{font:700 17px "Anek Bangla","Hind Siliguri",system-ui,sans-serif;color:var(--ink);background:#222227;border:0;border-radius:99px;padding:11px 22px;min-height:46px;cursor:pointer;transition:.3s}
+button:hover{filter:brightness(1.3)}button:focus-visible,.node:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
+#lanes button{background:none;font-size:18px}#lanes button[aria-pressed=true]{background:#fff;color:#000}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.card{background:linear-gradient(160deg,#1b1b1f,#111113);border:1px solid var(--line);border-radius:22px;padding:18px}
+.wide{grid-column:span 12}.a{grid-column:span 7}.b{grid-column:span 5}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ctl{display:flex;gap:6px}#hop{font-size:34px}#play{background:#fff;color:#000}
+svg{display:block;width:100%;height:auto}
+.rail{fill:none;stroke:var(--line);stroke-width:4}
+.lit{fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 7px currentColor)}
+.flow{fill:none;stroke:var(--ai);stroke-width:2;stroke-dasharray:2 14;animation:f 1s linear infinite;opacity:.5}@keyframes f{to{stroke-dashoffset:-16}}
+.node{cursor:pointer;color:var(--s)}
+.node .o{fill:#1d1d22;stroke:currentColor;stroke-width:3;transition:.3s}.node .i{fill:#27272d;transition:.3s}
+.node text{fill:var(--ink);text-anchor:middle;font-size:19px;font-weight:700}
+.node .n{font-size:30px;font-weight:800}.node .who{font-size:15px;fill:var(--mute)}.node.ai .who{fill:var(--ai)}.node.ai .o{stroke-dasharray:7 5}
+.node.d{color:var(--ok)}.node.w{color:var(--code)}.node.x{color:var(--bad)}.node.s{opacity:.35}
+.node.on .i{fill:currentColor}.node.on .n{fill:#000}
+.halo{fill:none;stroke:currentColor;stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+.node.on .halo{animation:h 1.3s ease-out infinite}@keyframes h{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.55)}}
+#dot{fill:#fff;filter:drop-shadow(0 0 10px var(--ai))}
+#desc{color:var(--mute);margin-bottom:12px}
+pre{font:700 17px/1.7 ui-monospace,"Hind Siliguri",monospace;background:#000;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:16px;padding:16px;white-space:pre-wrap;animation:in .45s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+#cases{display:grid;gap:8px}
+#cases button{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:16px;padding:14px 16px;text-align:left;border:1px solid var(--line)}
+#cases button[aria-pressed=true]{border-color:var(--ai);background:#ffffff}
+#cases small{font:700 13px "Anek Bangla",sans-serif;background:var(--c);color:#000;border-radius:99px;padding:4px 12px}
+#bars{display:flex;gap:8px;height:240px}
+#bars button{flex:1;min-width:0;background:none;padding:0;border-radius:12px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;font-size:15px}
+#bars i{display:block;border-radius:12px;background:repeating-linear-gradient(45deg,#2b2b31 0 3px,#1c1c20 3px 7px);transition:.6s cubic-bezier(.3,1.4,.5,1)}
+#bubbles{display:flex;justify-content:center;align-items:center;min-height:240px}
+#bubbles div{border-radius:50%;background:var(--c);color:#000;display:grid;place-content:center;text-align:center;margin-left:-6px;font-size:14px;font-weight:700;line-height:1.2;transition:.6s cubic-bezier(.3,1.4,.5,1)}
+#bubbles b{font-size:34px}
+.note{margin-top:14px;text-align:center}
+@media(max-width:900px){.a,.b{grid-column:span 12}}
+@media(max-width:700px){body{padding:8px;font-size:16px}main{padding:10px;border-radius:22px}#lanes button{font-size:15px;padding:9px 14px}#bars{gap:4px}#bars button{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(min-width:901px) and (max-height:760px){body{font-size:15px}h1{font-size:26px}h2{font-size:18px}#hop{font-size:24px}button,#lanes button{font-size:14px;min-height:36px;padding:6px 16px}pre{font-size:14px;line-height:1.5}h1+span,.note{font-size:12px}}
+#lanes,#cases{position:relative}
+#lanes button,#cases button{position:relative;z-index:1;transition:color .35s,transform .15s,filter .3s}
+button:active{transform:scale(.95)}
+#lanes button[aria-pressed=true],#cases button[aria-pressed=true]{background:transparent}
+#cases button[aria-pressed=true]{color:#000}
+#cases button[aria-pressed=true]{background:transparent;color:#000}
+.ind{position:absolute;pointer-events:none}#lanes .ind{background:#fff;border-radius:99px}#cases .ind{background:#ffffff;border-radius:16px}
+h1 span{font-family:"Anek Bangla",sans-serif;font-size:.75em;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:8px;white-space:nowrap}
+.hero{display:flex;flex-direction:column;height:calc(100vh - 48px);height:calc(100dvh - 48px);min-height:520px}
+.hero>.card{flex:1;min-height:0;display:flex;flex-direction:column}
+.stagebody{flex:1;min-height:0;display:flex;gap:18px;align-items:center}
+#map{flex:1;min-width:0;height:100%}
+#pop{width:clamp(280px,27vw,440px);max-height:100%;overflow:auto;background:#0a1d38;border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 18px 40px #0007}
+#pop h2{font-size:26px}
+.grid{margin-top:12px}.grid>.card{grid-column:span 4}#bars{height:230px}
+@media(max-width:900px){.grid>.card{grid-column:span 12}.hero{height:auto}.stagebody{flex-direction:column}#map{width:100%;height:auto;flex:none}#pop{width:100%}}
+@media(min-width:901px){body{padding:12px}main{max-width:none;padding:12px}}
+:root{--bg:#fff;--panel:#fff;--ink:#151512;--line:#151512;--mute:#56564f;--ok:#0b6b45;--code:#f5bd02;--bad:#d4351c;--ai:#151512;--s:#b9b9b2}
+body{background:#fff;color:var(--ink)}
+main{background:#fff;box-shadow:none;border-radius:0}
+h1{font-weight:800;font-size:clamp(46px,4.6vw,60px);line-height:1.2}h1 span{color:var(--bad)}h1+span{color:var(--mute);font-size:18px}
+.card,#pop{background:#fff;border:2px solid var(--ink);border-radius:10px;box-shadow:5px 5px 0 var(--ink)}
+.hero>.card{background:repeating-linear-gradient(#fff 0 39px,#e9e9e4 39px 40px)}
+.hero>.card .bar{background:#fff;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+#pop{box-shadow:6px 6px 0 var(--ok)}
+nav#lanes{background:#fff;border:2px solid var(--ink)}
+button,#cases button{background:#fff;color:var(--ink);border:2px solid var(--ink)}button:hover{filter:none;background-color:#fff3c4}
+#lanes button{background:transparent;border:0}
+#lanes button[aria-pressed=true],#cases button[aria-pressed=true]{background:transparent;color:#fff}
+#lanes .ind,#cases .ind{background:var(--ink)}
+#play{background:var(--code);color:var(--ink)}
+.rail{stroke:#c9c9c2}.flow{stroke:var(--ink)}.lit{filter:none;stroke-width:6}
+.node .o{fill:#fff}.node .i{fill:#fff}.node.on .n{fill:#fff}.node.w.on .n{fill:var(--ink)}.node.s{opacity:.45}
+.node .who,.node.ai .who{fill:var(--mute)}
+#dot{fill:var(--ink);stroke:#fff;stroke-width:3;filter:none}
+pre{background:#f4f4f0;color:var(--ink);border:0;border-left:8px solid var(--c);border-radius:4px}
+#cases small{color:#fff}#cases button:nth-child(n) small[style*="--code"]{color:var(--ink)}
+#bars button{background:none;border:0}#bars i{border:2px solid var(--ink);border-radius:6px;background:repeating-linear-gradient(45deg,#d9d9d2 0 2px,#fff 2px 8px)}
+#bubbles div{border:2px solid var(--ink);color:#fff}#bubbles div:nth-child(2){color:var(--ink)}
+:root{--bg:#ead9b0;--panel:#f3e6c6;--ink:#2a1d0e;--line:#2a1d0e;--mute:#6b5637;--ok:#245c3c;--code:#d99a16;--bad:#a8321c;--ai:#2a1d0e;--s:#b39d72}
+body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 12% 18%,#a9793a2e,transparent 28%),radial-gradient(ellipse at 88% 75%,#9a6a2c33,transparent 30%),radial-gradient(ellipse at center,#f1e2bb 45%,#cbaa6e) #ead9b0;background-attachment:fixed}
+main{background:transparent}
+.card,#pop,nav#lanes{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),#f3e6c6}
+.hero>.card{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .12 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),repeating-linear-gradient(transparent 0 39px,#8a6a3a33 39px 40px),#f3e6c6}
+.hero>.card .bar{background:transparent}
+button,#cases button{background:#f7ecd0}button:hover{background-color:#ecd597}
+#lanes button,#lanes button[aria-pressed=true],#cases button[aria-pressed=true]{background:transparent}
+#lanes button[aria-pressed=true],#cases button[aria-pressed=true]{color:#f7ecd0}
+#play{background:var(--code)}
+.rail{stroke:#bda577}.node .o,.node .i{fill:#f7ecd0}.node.on .i{fill:currentColor}#dot{stroke:#f7ecd0}
+pre{background:#e8d6a9}
+#bars i{background:repeating-linear-gradient(45deg,#c9b283 0 2px,#f3e6c6 2px 8px)}
+#pop{box-shadow:5px 5px 0 var(--ink);padding:22px 24px}
+#pop h2{margin:0 0 6px;line-height:1.25}
+#pop #desc{color:var(--ink);font-size:18px;margin-bottom:16px}
+#pop pre{font:500 18px/1.45 "Anek Bangla","Hind Siliguri",sans-serif;background:#f7ecd0;border:2px solid var(--ink);border-radius:8px;padding:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+#pop pre::before{content:attr(data-s);display:block;padding:7px 16px;background:var(--c);color:#fff;font-weight:800;font-size:16px;border-bottom:2px solid var(--ink)}
+#pop pre[data-s=Flagged]::before{color:var(--ink)}#pop pre[data-s=Skipped]::before{color:var(--ink)}
+#pop .row{display:block;padding:12px 16px}#pop .row+.row{border-top:1px solid #2a1d0e33}
+#pop .row small{display:block;font-size:14px;color:var(--mute)}#pop .row b{display:block;font-weight:800}
+</style></head><body><main>
+<div class="hero"><header><div><h1>KagojReady <span lang="bn">কাগজ রেডি</span></h1><span>AI reads, rules decide</span></div><nav id="lanes" aria-label="Tool"></nav></header>
+<section class="card wide"><div class="bar"><strong id="hop" aria-live="polite"></strong><div class="ctl"><button id="prev">Back</button><button id="play">Pause</button><button id="next">Next</button></div></div><div class="stagebody"><svg id="map" role="group" aria-label="Pipeline map"></svg><aside id="pop"><h2 id="title"></h2><p id="desc"></p><pre id="data"></pre></aside></div></section></div>
+<div class="grid">
+<section class="card b"><h2>Example cases</h2><nav id="cases" aria-label="Example case"></nav></section>
+<section class="card a"><h2>Step by step</h2><div id="bars"></div></section>
+<section class="card b"><h2>This case</h2><div id="bubbles"></div></section>
+</div>
+</main>
+<script>
+// Stage: [short name, title, explanation, isAI]. Case: [name, [state, data] per stage]; d=passed w=flagged x=stopped s=skipped
+const s=['s','Skipped for this case.'],
+ok=t=>['d',t],warn=t=>['w',t],stop=t=>['x',t];
+const L=[
+['Ask a question',[
+['Receive','Question received','Up to 600 characters, rate limited per address.'],
+['Redact','Personal numbers hidden','NID, phone, passport and e-mail are replaced before any AI sees the text.'],
+['Scope','Scope check','Services that are not covered get an honest answer.'],
+['Search','Source search','BM25 search. A weak match means no answer.'],
+['Write','AI writes from sources','Uses up to 4 numbered passages.',1],
+['Verify','Answer checker','Needs a real citation, and every number must be in the sources.'],
+['Reply','Answer shown','With source, date and status.']],[
+['Answered',[ok('“nid songshodhon korte koto din lage”\nromanized Bangla'),ok('No personal numbers found'),ok('NID correction: covered'),ok('Searched in Bangla\nMatching passage: NOT CONFIRMED (press report)'),ok('Draft answer with citation [1]'),ok('Citation real ✓\nNumbers found in source ✓'),ok('Grounded answer\nStatus shown: not confirmed')]],
+['Number hidden',[ok('“My phone is 01712-345678. How do I correct my NID?”'),warn('“My phone is [PHONE]. How do I correct my NID?”'),ok('NID correction: covered'),ok('Passages found'),ok('Draft answer with citation'),ok('Checks passed ✓'),ok('Grounded answer')]],
+['AI invents a number',[ok('“NID correction fee?”'),ok('Nothing to hide'),ok('Covered'),ok('Passages found'),ok('Draft contains a fee'),warn('Fee is not in any passage\nAI answer REJECTED'),ok('Source sentences shown instead')]],
+['Not covered',[ok('“How do I renew my driving licence?”'),ok('Nothing to hide'),stop('Driving licence is not covered\nOnly the service name is counted'),s,s,s,ok('“Not covered yet.”')]]]],
+['Check documents',[
+['Clean','Photo cleaned in browser','Resized and re-encoded, which removes location data.'],
+['Validate','Server validation','Size, service and real file type are checked.'],
+['Read','AI reads the fields','It only reads. It never decides.',1],
+['Confidence','Confidence gate','Unreadable or below 0.8 becomes UNSURE.'],
+['Rules','Rules engine','Readable JSON rules compare the fields.'],
+['Verdict','Verdict','A pre-check, not an approval. Nothing is stored.']],[
+['Ready',[ok('passport.jpg + nid.jpg\nEXIF removed'),ok('Real type: JPEG ✓'),ok('name, date of birth, numbers'),ok('All fields ≥ 0.8'),ok('RN-010 date of birth match ✓\nRN-011 name match ✓'),ok('READY')]],
+['Birth date differs',[ok('passport.jpg + nid.jpg'),ok('Valid images'),ok('NID birth date: 12/03/1990\nPassport: 13/03/1990'),ok('Both read clearly'),stop('RN-010 FAILED (blocker)'),stop('NOT READY\nFix the date before applying')]],
+['Blurry photo',[ok('nid.jpg (blurry)'),ok('Valid image'),ok('Some text hard to read'),warn('date of birth: 0.55\nUNSURE, no guessing'),warn('Rule cannot pass'),warn('ALMOST READY')]]]],
+['Plain language',[
+['Redact','Personal numbers hidden','Done before any processing.'],
+['Split','Sentences split','Bangla and English.'],
+['Facts','Facts and hard words','Dates, money, duties and glossary terms. No AI.'],
+['Rewrite','AI rewrites','Each point names its source sentence.',1],
+['Check','Point checker','A number missing from its sentence removes the point.'],
+['Show','Result shown','Every point links to the original.']],[
+['All points pass',[ok('Official notice pasted'),ok('Numbered sentences'),ok('Deadlines and hard words marked'),ok('Simple points with sentence numbers'),ok('All numbers match ✓'),ok('Plain version shown')]],
+['One point dropped',[ok('Official notice pasted'),ok('Numbered sentences'),ok('Facts marked'),ok('One point has a new number'),warn('That point is removed'),ok('Only checked points shown')]]]],
+['Report a problem',[
+['Photo','Photo cleaned in browser','Re-encoded before upload.'],
+['Suggest','AI suggests a category','Shown only at 60% confidence or more.',1],
+['Confirm','You confirm','A person chooses the category.'],
+['Location','Location rounded','To about 110 m, only inside Bangladesh.'],
+['Duplicates','Duplicate search','Same category, within 60 m and 21 days.'],
+['Ticket','Ticket created','Tracking code issued. Nothing is sent to government.']],[
+['New report',[ok('Photo of a broken drain'),ok('Suggestion offered'),ok('Category confirmed by you'),ok('Rounded to about 110 m'),ok('No duplicate'),ok('Code: KR-XXXX-XXXX')]],
+['Unsure AI',[ok('Unclear photo'),warn('Below 60%: no suggestion'),ok('You pick the category'),ok('Rounded'),ok('No duplicate'),ok('Code: KR-XXXX-XXXX')]]]],
+['Fill a form',[
+['Enter','You type or speak','Voice typing uses the browser’s speech service.'],
+['Check','Checked on this device','NID, mobile, date and name rules run in your browser.'],
+['Private','Nothing sent to our server','The form coach makes no request with your answers.']],[
+['Valid NID',[ok('NID: 10 digits'),ok('Length is valid ✓'),ok('No server request')]],
+['Wrong length',[ok('NID: 12 digits'),warn('NID must be 10, 13 or 17 digits'),ok('No server request')]]]]];
+const $=i=>document.getElementById(i),C={d:'--ok',w:'--code',x:'--bad',s:'--s'},slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let lane=0,cs=0,at=0,playing=!slow,timer,raf,nodes=[],segs=[],pts=[];
+const E=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e};
+function tabs(el,items,cur,fn){el.replaceChildren(...items.map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',i==cur);b.onclick=()=>fn(i);
+ if(el.id=='cases'){const v=L[lane][2][i][1].map(x=>x[0]),k=v.includes('x')?'x':v.includes('w')?'w':'d',t=document.createElement('small');t.textContent={d:'Passes',w:'Flagged',x:'Stops'}[k];t.style.setProperty('--c',`var(${C[k]})`);b.append(t)}
+ return b}))}
+function panels(i){
+ const st=L[lane][1],data=L[lane][2][cs][1],H={d:100,w:72,x:48,s:20};
+ $('bars').replaceChildren(...st.map((x,k)=>{const b=document.createElement('button'),f=document.createElement('i');b.setAttribute('aria-label',x[1]);b.onclick=()=>pause(k);
+  f.style.height=H[data[k][0]]*.82+'%';if(k<=i)f.style.background=`var(${C[data[k][0]]})`;b.append(f,String(k+1));return b}));
+ const seen=data.slice(0,i+1),counts=[[seen.filter(x=>x[0]=='d').length,'passed','--ok'],[seen.filter(x=>x[0]=='w'||x[0]=='x').length,'caught','--code'],[st.slice(0,i+1).filter((x,k)=>x[3]&&data[k][0]!='s').length,'AI used','--ink']];
+ const box=$('bubbles'),u=Math.max(.85,Math.min(1.25,box.clientWidth/400||1,(box.clientHeight||240)/200));if(!box.children.length)box.append(...counts.map(()=>document.createElement('div')));
+ counts.forEach(([n,t,c],k)=>{const d=box.children[k],z=(92+n*14)*u;d.style.cssText=`--c:var(${c});width:${z}px;height:${z}px`;d.innerHTML=`<b>${n}</b>${t}`});
+}
+function build(){
+ tabs($('lanes'),L.map(l=>l[0]),lane,i=>{const d=i<lane?-1:1;lane=i;cs=0;restart(d,true)});
+ tabs($('cases'),L[lane][2].map(c=>c[0]),cs,i=>{const d=i<cs?-1:1;cs=i;restart(d);scrollTo({top:0,behavior:slow?'auto':'smooth'})});
+ const svg=$('map'),st=L[lane][1],n=st.length,tall=innerWidth<700,W=tall?360:1100,H=tall?n*145+20:460;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.replaceChildren();
+ pts=st.map((_,i)=>tall?[i%2?245:115,65+i*145]:[80+i*(940/(n-1))+0,[215,300,130][i%3]]);
+ if(!tall)pts.forEach(p=>p[0]+=10);
+ segs=pts.slice(1).map((b,i)=>{const a=pts[i],m=tall?`C${a[0]} ${a[1]+70} ${b[0]} ${b[1]-70}`:`C${(a[0]+b[0])/2} ${a[1]} ${(a[0]+b[0])/2} ${b[1]}`,d=`M${a} ${m} ${b}`;
+  E('path',{d,class:'rail'},svg);E('path',{d,class:'flow'},svg);const l=E('path',{d,class:'lit'},svg),len=l.getTotalLength();l.style.strokeDasharray=len;l.style.strokeDashoffset=len;return l});
+ nodes=st.map((x,i)=>{const g=E('g',{class:'node'+(x[3]?' ai':''),transform:`translate(${pts[i]})`,tabindex:0,role:'button','aria-label':x[1]},svg);
+  E('circle',{r:46,class:'halo'},g);E('circle',{r:46,class:'o'},g);E('circle',{r:36,class:'i'},g);
+  E('text',{y:10,class:'n'},g).textContent=i+1;E('text',{y:74},g).textContent=x[0];E('text',{y:96,class:'who'},g).textContent=x[3]?'AI':'Code';
+  if(x[0]=='Confirm'||x[0]=='Enter')g.lastChild.textContent='You';
+  g.onclick=()=>pause(i);g.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();pause(i)}};return g});
+ E('circle',{r:8,id:'dot',style:'opacity:0'},svg).setAttribute('transform',`translate(${pts[at]})`);
+}
+function go(i,move){
+ clearTimeout(timer);cancelAnimationFrame(raf);
+ const st=L[lane][1],data=L[lane][2][cs][1],from=at;at=i;
+ nodes.forEach((g,k)=>{g.classList.remove('d','w','x','s','on');if(k<=i)g.classList.add(data[k][0]);if(k==i)g.classList.add('on')});
+ segs.forEach((p,k)=>{p.style.color=`var(${C[data[k+1][0]]})`;p.style.strokeDashoffset=k<i?0:p.getTotalLength()});
+ const [state,text]=data[i];
+ panels(i);
+ anim($('pop'),{opacity:0,transform:'translateX(50px) scale(.92)'},0,520,'cubic-bezier(.34,1.45,.5,1)');
+ $('hop').textContent=`Step ${i+1} of ${st.length}`;$('title').textContent=st[i][1];$('desc').textContent=st[i][2];
+ const pre=$('data');pre.replaceChildren(...text.split('\n').map(line=>{const row=document.createElement('span'),m=line.match(/^([^“:]+): (.+)$/);row.className='row';
+  if(m){const k=document.createElement('small'),v=document.createElement('b');k.textContent=m[1];v.textContent=m[2];row.append(k,v)}else row.textContent=line;return row}));pre.dataset.s={d:'Passed',w:'Flagged',x:'Stopped',s:'Skipped'}[state];pre.style.setProperty('--c',`var(${C[state]})`);pre.style.animation='none';pre.offsetWidth;pre.style.animation='';
+ const dot=$('dot');dot.style.opacity=0;
+ if(move&&!slow&&i==from+1){dot.style.opacity=1;const p=segs[from],len=p.getTotalLength(),t0=performance.now();
+  const step=t=>{const k=Math.max(0,Math.min(1,(t-t0)/800)),e=k<.5?2*k*k:1-2*(1-k)**2,q=p.getPointAtLength(e*len);
+   dot.setAttribute('transform',`translate(${q.x},${q.y})`);p.style.strokeDashoffset=len*(1-e);if(k<1)raf=requestAnimationFrame(step);else dot.style.opacity=0};raf=requestAnimationFrame(step)}
+ else dot.setAttribute('transform',`translate(${pts[i]})`);
+ if(playing)timer=setTimeout(()=>{if(at<st.length-1)go(at+1,1);else{lane=(lane+1)%L.length;cs=0;restart(1,true)}},at<st.length-1?3200:4500);
+ $('play').textContent=playing?'Pause':'Play';
+}
+const last={};
+const anim=(el,from,delay=0,ms=500,ease='cubic-bezier(.22,1,.36,1)')=>slow||el.animate([from,{}],{duration:ms,delay,easing:ease,fill:'backwards'});
+function slide(id){const nav=$(id),b=nav.querySelector('[aria-pressed=true]'),m=document.createElement('span');m.className='ind';nav.append(m);
+ const to={left:b.offsetLeft+'px',top:b.offsetTop+'px',width:b.offsetWidth+'px',height:b.offsetHeight+'px'};Object.assign(m.style,to);
+ if(last[id]&&!slow)m.animate([last[id],to],{duration:550,easing:'cubic-bezier(.34,1.35,.5,1)'});last[id]=to}
+function enter(dir){
+ const pop='cubic-bezier(.34,1.56,.64,1)';
+ anim($('map'),{opacity:0,transform:`translateX(${dir*90}px)`},0,600);
+ nodes.forEach((g,k)=>{anim(g,{opacity:0},120+k*70,350);g.querySelectorAll('.o,.i').forEach(c=>{c.style.transformBox='fill-box';c.style.transformOrigin='center';anim(c,{transform:'scale(0)'},120+k*70,550,pop)})});
+ [$('title'),$('desc'),$('data')].forEach((e,k)=>anim(e,{opacity:0,transform:`translateX(${dir*40}px)`},k*80));
+ [...$('bars').children].forEach((b,k)=>anim(b.firstChild,{transform:'scaleY(0)',transformOrigin:'bottom'},150+k*60,600,pop));
+ [...$('bubbles').children].forEach((b,k)=>anim(b,{transform:'scale(0)'},200+k*120,650,pop));
+}
+function restart(dir=1,newLane){at=0;playing=!slow;build();go(0);slide('lanes');if(newLane)delete last.cases;slide('cases');
+ if(newLane)[...$('cases').querySelectorAll('button')].forEach((b,k)=>anim(b,{opacity:0,transform:'translateY(18px)'},k*70));
+ enter(dir)}
+function pause(i){playing=false;go(i,1)}
+$('prev').onclick=()=>pause(Math.max(0,at-1));
+$('next').onclick=()=>pause(Math.min(nodes.length-1,at+1));
+$('play').onclick=()=>{playing=!playing;go(at)};
+let wide=innerWidth<700;addEventListener('resize',()=>{if(wide!=(innerWidth<700)){wide=!wide;build();go(at);delete last.lanes;delete last.cases;slide('lanes');slide('cases')}});
+restart();document.fonts.ready.then(()=>{for(const id of ['lanes','cases']){$(id).querySelector('.ind').remove();delete last[id];slide(id)}});
+addEventListener('resize',()=>{for(const id of ['lanes','cases']){$(id).querySelector('.ind').remove();delete last[id];slide(id)}});
+</script></body></html>
