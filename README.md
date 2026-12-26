@@ -2,6 +2,8 @@
 
 **A Bangla and English assistant that makes public services easier to understand and access. Every answer shows where its information comes from, or honestly says "I don't know."**
 
+Live Link: https://kagojready.onrender.com/
+
 KagojReady is a **pre-check, never an approval**. Final decisions stay with the responsible authorities. It never invents eligibility rules, fees or legal requirements, and it never presents anything as an official decision.
 
 Built for the *Citizen First* challenge (service access and satisfaction, RAG over government policies, secure identity, AI assistance, multilingual citizen help). "Citizen First" is the name of the challenge brief, not of this project.
